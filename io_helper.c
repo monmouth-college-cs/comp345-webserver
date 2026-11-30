@@ -1,4 +1,25 @@
+// accept4 is a GNU extension: <sys/socket.h> declares it only if
+// _GNU_SOURCE is defined before the *first* system header in a file.
+// Defining it here, at the top of the one file that calls accept4,
+// keeps every other file (and its include order) out of it. The guard
+// avoids a redefinition warning if a Makefile also passes -D_GNU_SOURCE.
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include "io_helper.h"
+
+// RSU 2026-11-02: accept4 with SOCK_CLOEXEC, rather than accept, so
+// that process children (e.g., after fork() + exec() of a CGI program)
+// close their copy of the socket. Otherwise each child inherits every
+// connection open at the time (including other worker threads'
+// connections) and keeps it open until the child exits, so those
+// clients don't see the end of their response until then.
+int accept_or_die(int s, sockaddr_t *addr, socklen_t *addrlen) {
+    int rc = accept4(s, addr, addrlen, SOCK_CLOEXEC);
+    assert(rc >= 0);
+    return rc;
+}
 
 ssize_t readline(int fd, void *buf, size_t maxlen) {
     char c;
